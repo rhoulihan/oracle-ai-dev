@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 — 2026-12-15
+
+### Fixed
+- **The SQLcl MCP server would not start on Windows.** Claude Code spawns an MCP
+  `command` directly, and Windows cannot execute a shebang script, so pointing
+  `command` at `scripts/sqlcl-mcp.sh` failed with `Connection closed`. `.mcp.json`
+  now runs `bash <launcher> -mcp -R 4` — the shape the Codex manifest already
+  used, so both platforms launch the server identically. Nothing changes on
+  Linux or macOS; on Windows `bash` must resolve to Git Bash, not the WSL
+  launcher in `WindowsApps` (put `C:\Program Files\Git\bin` ahead of it on PATH).
+
 ## 0.6.0 — 2026-09-13
 
 Two new skills, two CI failures whose causes were worth writing down, and a

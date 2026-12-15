@@ -1,3 +1,8 @@
 * text=auto eol=lf
 *.sh text eol=lf
 *.sql text eol=lf
+
+# Private release tooling: describes the development repo's history and names the
+# confidentiality marking it scans for, so it can never pass its own scan. `git
+# archive` (which builds the public snapshot) leaves it out.
+scripts/publish-public.sh export-ignore

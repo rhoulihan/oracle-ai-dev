@@ -14,12 +14,23 @@ def _sqlcl(repo_root: Path) -> dict:
 def test_command_is_the_bundled_launcher(repo_root: Path):
     """SQLcl is a self-healing dependency: the MCP server launches our wrapper, which
     resolves SQLcl (config override -> PATH -> plugin data) and installs it if missing.
-    Pointing `command` straight at `sql` would fail for anyone without SQLcl."""
-    assert _sqlcl(repo_root)["command"] == "${CLAUDE_PLUGIN_ROOT}/scripts/sqlcl-mcp.sh"
+    Pointing `command` straight at `sql` would fail for anyone without SQLcl.
+
+    The wrapper runs THROUGH bash rather than as the command itself: Windows cannot
+    execute a shebang script, and Claude Code resolves `bash` to Git Bash there. This
+    is also exactly how the Codex manifest launches it."""
+    s = _sqlcl(repo_root)
+    assert s["command"] == "bash"
+    assert s["args"][0] == "${CLAUDE_PLUGIN_ROOT}/scripts/sqlcl-mcp.sh"
+
+
+def _sqlcl_args(repo_root: Path) -> list:
+    """SQLcl's own args — what follows the launcher path."""
+    return _sqlcl(repo_root)["args"][1:]
 
 
 def test_restrict_level_4_is_present_and_ordered(repo_root: Path):
-    args = _sqlcl(repo_root)["args"]
+    args = _sqlcl_args(repo_root)
     assert "-mcp" in args, "must launch MCP mode"
     i = args.index("-R")
     assert args[i + 1] == "4", "restrict level 4 is a security MUST"
@@ -37,7 +48,7 @@ _DBTOOLS_HOME_SUFFIX = "/.oracle-ai-dev/dbtools-home"
 def test_claude_manifest_leaves_home_to_the_launcher(repo_root: Path):
     """A ${CLAUDE_PLUGIN_DATA}-based -home in .mcp.json would be a store no terminal
     save can reach (and one Codex could never mirror) — the launcher owns -home."""
-    args = _sqlcl(repo_root)["args"]
+    args = _sqlcl_args(repo_root)
     assert args == ["-mcp", "-R", "4"], args
 
 
@@ -45,7 +56,8 @@ def test_platform_launches_agree_on_args(repo_root: Path):
     codex = json.loads((repo_root / ".codex-plugin/plugin.json").read_text())
     codex_args = codex["mcpServers"]["sqlcl"]["args"]
     assert codex_args[0] == "./scripts/sqlcl-mcp.sh"
-    assert codex_args[1:] == _sqlcl(repo_root)["args"], \
+    assert codex["mcpServers"]["sqlcl"]["command"] == _sqlcl(repo_root)["command"] == "bash"
+    assert codex_args[1:] == _sqlcl_args(repo_root), \
         "Claude and Codex must launch the SQLcl MCP server identically"
 
 
